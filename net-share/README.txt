@@ -11,7 +11,7 @@ NetShare 网络共享脚本（Windows 11 / Windows PowerShell 5.1）
 简要用法
 在脚本所在目录打开管理员 Windows PowerShell：
 1. .\NetShare.cmd                         查看帮助。
-2. .\NetShare.cmd List                    查看网卡名称、索引、设备型号、连接状态和完整 GUID。
+2. .\NetShare.cmd Status                  查看共享状态、全部网卡及接口标识。
 3. .\NetShare.cmd Enable -Up 26 -Down 19   启用共享；26、19 须替换为实际上下游接口。
 4. 下游设备设置为自动获取 IPv4 地址和 DNS。
 5. .\NetShare.cmd Detect                  自动找到共享下游，探测当前可响应的设备 IP。
@@ -41,10 +41,9 @@ NetShare 网络共享脚本（Windows 11 / Windows PowerShell 5.1）
 
 功能
 - Help：显示内置中文帮助，先介绍快速使用流程，再说明可选参数和运行要求。
-- List：直接列出网卡名称、索引、驱动提供的设备说明/型号、连接状态和完整 GUID；无需管理员权限。
 - Enable：调用 Windows 内置 Internet 连接共享（ICS），由系统提供 NAT、DHCP、DNS。
 - Disable：直接关闭当前 ICS 共享，无需指定 Up/Down；已经关闭时重复执行也可。
-- Status：显示共享配置状态、当前上下游配对、SharedAccess 服务状态，以及网卡地址和角色。
+- Status：统一显示共享配置状态、上下游配对、服务状态，以及全部网卡的索引、名称、连接状态、设备说明、完整 GUID、IPv4 和共享角色。
 - Detect：自动识别当前 ICS 下游网口，主动探测 IPv4 网段，显示本次收到回复的 IP、MAC、延迟和确认时间，完成后退出。
 - 不需要安装第三方模块。
 
@@ -58,20 +57,19 @@ NetShare 网络共享脚本（Windows 11 / Windows PowerShell 5.1）
 
    .\NetShare.cmd Help
 
-3. 列出网卡名称与可用标识的对应关系：
+3. 查看共享状态、全部网卡与可用标识：
 
-   .\NetShare.cmd List
+   .\NetShare.cmd Status
 
-   表格依次显示 Index（索引）、Name（网卡名称）、LinkStatus（连接状态）、Description（设备说明/型号）。
-   中文和全角字符按终端显示宽度对齐；每块网卡的完整 GUID 单独显示在对应行下方，与 Description 列对齐，方便复制。
+   表格依次显示 Index（索引）、Name（网卡名称）、LinkStatus（连接状态）、ICSRole（共享角色）、Description（设备说明/型号）。
+   中文和全角字符按终端显示宽度对齐；每块网卡的完整 GUID 和 IPv4 分行显示在对应行下方，与 Description 列对齐，方便查看和复制。
    Description 来自网卡驱动，可以辅助区分 USB 网卡和内置网卡。
    LinkStatus 常见值：Up（已连接）、Disconnected（未连接）、Disabled（已禁用）；其他状态按系统原值显示。
    Up 仅表示链路已连接，不保证已经获得 IP 地址或能够访问互联网。
    例如多个“以太网”名称不好区分时，结合设备说明和连接状态辨认接口，再把实际 Index 或 GUID 填给 -Up/-Down。
    列表保留当前可见的网卡，包括未连接、已禁用和虚拟网卡；上下游仍由用户手动指定。
-   本命令无需额外参数、管道或管理员权限。查看共享状态可另行执行：
-
-   .\NetShare.cmd Status
+   IPv4 为 None 表示没有 IPv4 地址；ICSRole 标识上游、下游、未共享或未知。
+   普通权限仍可查看全部网卡、设备说明、GUID 和 IPv4；读取完整 ICS 共享信息需要管理员权限。
 
    建议以管理员权限运行，输出例如：
    ICS configuration: Enabled
@@ -134,7 +132,7 @@ NetShare 网络共享脚本（Windows 11 / Windows PowerShell 5.1）
 
 查看 GUID：
 
-   .\NetShare.cmd List
+   .\NetShare.cmd Status
 
 本机按 GUID 启用（不依赖中文名称或当前索引）：
 
@@ -162,7 +160,7 @@ Detect 结果的含义
 - 不清理 ARP、不读取完整 DHCP 租约、不改变共享配置，不需要修改 Linux 设备。
 
 运行行为
-- Enable、Disable 和自动识别下游的 Detect 需要管理员权限；Help、List 无需管理员权限，显式 Detect -Down 通常无需管理员权限。
+- Enable、Disable 和自动识别下游的 Detect 需要管理员权限；Help 和 Status 的网卡信息无需管理员权限，显式 Detect -Down 通常无需管理员权限。
 - Detect 使用 Windows 默认的强主机发送行为来约束出口；如果其他 IPv4 接口开启了 WeakHostSend，
   会明确报错并停止探测，避免从错误的网口发出请求；脚本不会自动修改此设置。
 - 普通权限运行 Status 时仍显示网卡，ICSRole 为 Unknown，并提示提升权限。

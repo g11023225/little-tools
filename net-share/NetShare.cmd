@@ -12,7 +12,7 @@ Share Wi-Fi or Ethernet to a wired network using Windows ICS.
 .EXAMPLE
 .\NetShare.cmd Help
 .EXAMPLE
-.\NetShare.cmd List
+.\NetShare.cmd Status
 .EXAMPLE
 .\NetShare.cmd Enable -Up 26 -Down 19
 .EXAMPLE
@@ -36,7 +36,7 @@ Use NetShare.cmd to run without manually setting the process execution policy.
 [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('Help', 'List', 'Status', 'Enable', 'Disable', 'Detect')]
+    [ValidateSet('Help', 'Status', 'Enable', 'Disable', 'Detect')]
     [string]$Action = 'Help',
     [Alias('UpstreamAdapter')][string]$Up,
     [Alias('DownstreamAdapter')][string]$Down,
@@ -250,7 +250,7 @@ function Test-IsAdministrator {
 function Get-SelectedNetAdapter {
     param([string]$Selector)
     if ([string]::IsNullOrWhiteSpace($Selector)) {
-        throw 'Specify an adapter index, GUID or exact name. Use List to list adapters.'
+        throw 'Specify an adapter index, GUID or exact name. Use Status to view adapters.'
     }
     $adapters = @(Get-NetAdapter -ErrorAction Stop)
     $guid = [guid]::Empty
@@ -269,7 +269,7 @@ function Get-SelectedNetAdapter {
         $found = @($adapters | Where-Object { $_.Name -eq $Selector })
     }
     if ($found.Count -ne 1) {
-        throw "Adapter selector '$Selector' matched $($found.Count) adapters; exactly one is required. Use List to list identifiers."
+        throw "Adapter selector '$Selector' matched $($found.Count) adapters; exactly one is required. Use Status to view identifiers."
     }
     return $found[0]
 }
@@ -281,7 +281,7 @@ function Get-IcsAdapterStatus {
         try { $sharing = @(Get-IcsConnections); $available = $true }
         catch { Write-Warning "ICS status unavailable: $($_.Exception.Message)" }
     } else {
-        Write-Warning 'Run Windows PowerShell as Administrator to read full ICS status. List and explicit Detect -Down remain available.'
+        Write-Warning 'Run Windows PowerShell as Administrator to read full ICS status. Adapter details and explicit Detect -Down remain available.'
     }
     foreach ($adapter in @(Get-NetAdapter -ErrorAction Stop | Sort-Object ifIndex)) {
         $id = ([guid]$adapter.InterfaceGuid).ToString('D')
@@ -303,6 +303,7 @@ function Get-IcsAdapterStatus {
             InterfaceGuid=$id
             Name=$adapter.Name
             LinkStatus=[string]$adapter.Status
+            Description=[string]$adapter.InterfaceDescription
             IPv4=($ip | ForEach-Object { "$($_.IPAddress)/$($_.PrefixLength)" }) -join ', '
             ICSRole=$role
         }
@@ -570,15 +571,15 @@ function Get-DisplayCellWidth {
     return $width
 }
 
-function Format-NetAdapterList {
+function Format-NetAdapterStatus {
     param([AllowEmptyCollection()][object[]]$Rows = @())
-    $columns = @('Index','Name','LinkStatus','Description')
+    $columns = @('InterfaceIndex','Name','LinkStatus','ICSRole','Description')
     $widths = @{}
     $header = @{}
     $rule = @{}
     foreach ($column in $columns) {
-        $header[$column] = $column
-        $widths[$column] = Get-DisplayCellWidth $column
+        $header[$column] = $(if ($column -eq 'InterfaceIndex') { 'Index' } else { $column })
+        $widths[$column] = Get-DisplayCellWidth $header[$column]
         foreach ($row in $Rows) {
             $value = [string]$row.$column -replace '[\r\n\t]', ' '
             $widths[$column] = [Math]::Max($widths[$column], (Get-DisplayCellWidth $value))
@@ -590,7 +591,7 @@ function Format-NetAdapterList {
         $cells = @(foreach ($column in $columns) {
             $value = [string]$Row.$column -replace '[\r\n\t]', ' '
             $padding = ' ' * ($widths[$column] - (Get-DisplayCellWidth $value))
-            if ($column -eq 'Index') { $padding + $value } else { $value + $padding }
+            if ($column -eq 'InterfaceIndex') { $padding + $value } else { $value + $padding }
         })
         ($cells -join '  ').TrimEnd()
     }
@@ -598,14 +599,16 @@ function Format-NetAdapterList {
     & $formatRow $rule
     foreach ($row in $Rows) {
         & $formatRow $row
-        (' ' * ($widths['Index'] + $widths['Name'] + $widths['LinkStatus'] + 6)) + 'GUID: ' + $row.GUID
+        $indent = ' ' * ($widths['InterfaceIndex'] + $widths['Name'] + $widths['LinkStatus'] + $widths['ICSRole'] + 8)
+        $indent + 'GUID: ' + $row.InterfaceGuid
+        $indent + 'IPv4: ' + $(if ([string]::IsNullOrWhiteSpace($row.IPv4)) { 'None' } else { $row.IPv4 })
     }
 }
 
 function Invoke-NetShare {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param(
-        [Parameter(Position = 0)][ValidateSet('Help','List','Status','Enable','Disable','Detect')][string]$Action = 'Help',
+        [Parameter(Position = 0)][ValidateSet('Help','Status','Enable','Disable','Detect')][string]$Action = 'Help',
         [Alias('UpstreamAdapter')][string]$Up,
         [Alias('DownstreamAdapter')][string]$Down,
         [ValidateRange(100,5000)][int]$TimeoutMs = 800, [switch]$AsObject
@@ -624,8 +627,8 @@ NetShare - Windows 网络共享工具
   # 查看帮助（不带参数默认显示 Help，也可显式执行 Help）
   .\NetShare.cmd
 
-  # 查看网卡名称、索引、设备型号、连接状态和完整 GUID
-  .\NetShare.cmd List
+  # 查看共享状态、全部网卡及接口标识
+  .\NetShare.cmd Status
 
   # 启用共享：Up 是联网接口，Down 是连接设备的网口
   .\NetShare.cmd Enable -Up 26 -Down 19
@@ -633,16 +636,14 @@ NetShare - Windows 网络共享工具
   # 探测下游设备的 IP 和 MAC，自动识别当前共享的 Down
   .\NetShare.cmd Detect
 
-  # 查看共享状态
-  .\NetShare.cmd Status
-
   # 直接关闭当前共享，无需指定 Up / Down；已经关闭时重复执行也可
   .\NetShare.cmd Disable
 
-26、19 只是示例，请按 List 的实际结果替换。
-List 的 Description 是驱动提供的设备说明/型号；LinkStatus 是连接状态。
-表格依次显示 Index、Name、LinkStatus、Description；完整 GUID 位于对应网卡的下一行，与 Description 列对齐。
+26、19 只是示例，请按 Status 的实际结果替换。
+Status 的 Description 是驱动提供的设备说明/型号；LinkStatus 是连接状态。
+表格依次显示 Index、Name、LinkStatus、ICSRole、Description；GUID 和 IPv4 分行显示在对应网卡下方，与 Description 列对齐。
 Up 表示已连接，Disconnected 表示未连接，Disabled 表示已禁用；已连接不代表能访问互联网。
+IPv4 为 None 表示没有 IPv4 地址；ICSRole 为 Unknown 表示无法读取共享角色。
 根据设备说明和连接状态辨认网口，再手动指定 -Up / -Down。
 下游设备应设置为自动获取 IPv4 地址和 DNS。
 
@@ -661,8 +662,8 @@ Up 表示已连接，Disconnected 表示未连接，Disabled 表示已禁用；�
   .\NetShare.cmd Detect -Down 19
 
 运行说明
-  Help、List 无需管理员权限。
-  Enable、Disable、自动识别下游的 Detect，以及完整 Status 需要管理员权限。
+  Help 和 Status 的网卡信息无需管理员权限；读取完整 ICS 共享状态需要管理员权限。
+  Enable、Disable、自动识别下游的 Detect 需要管理员权限。
   使用 Windows PowerShell 5.1（powershell.exe），保留系统 ICS、NetAdapter、NetTCPIP。
   已实测 Windows 11；目标环境为 Windows 10 1607 及以上或 Windows 11。
   NetShare.cmd 仅为本次启动的 PowerShell 进程指定 ExecutionPolicy Bypass，不修改持久执行策略。
@@ -671,21 +672,6 @@ Up 表示已连接，Disconnected 表示未连接，Disabled 表示已禁用；�
   每个网段限 /22 或更小范围，每次最多 1024 个目标地址；不创建 Wi-Fi 热点。
   NetShare.cmd 使用 UTF-8 无 BOM 编码；编辑时保留 CRLF 换行。
 '@
-        return
-    }
-    if ($Action -eq 'List') {
-        $rows = @(Get-NetAdapter -ErrorAction Stop | Sort-Object ifIndex | ForEach-Object {
-            [pscustomobject]@{
-                Name = $_.Name
-                Index = $_.ifIndex
-                Description = [string]$_.InterfaceDescription
-                LinkStatus = [string]$_.Status
-                GUID = ([guid]$_.InterfaceGuid).ToString('D')
-            }
-        })
-        if ($AsObject) { $rows } else {
-            Format-NetAdapterList -Rows $rows
-        }
         return
     }
     if ($Action -eq 'Status') {
@@ -709,8 +695,7 @@ Up 表示已连接，Disconnected 表示未连接，Disabled 表示已禁用；�
             if ($configuration -eq 'Enabled') {
                 Write-Host ("Share: [{0}] {1} -> [{2}] {3}" -f $upRows[0].InterfaceIndex,$upRows[0].Name,$downRows[0].InterfaceIndex,$downRows[0].Name)
             }
-            $rows | Format-Table @{Label='Index';Expression={$_.InterfaceIndex}},Name,LinkStatus,IPv4,ICSRole -AutoSize
-            Write-Host 'For adapter names, indices and full GUIDs: .\NetShare.cmd List'
+            Format-NetAdapterStatus -Rows $rows
         }
         return
     }
@@ -760,8 +745,8 @@ Up 表示已连接，Disconnected 表示未连接，Disabled 表示已禁用；�
     }
     Set-IcsPair @parameters
     Write-Host "$Action ICS configuration verified. Downstream devices should use automatic IP and DNS settings."
-    Get-IcsAdapterStatus | Where-Object { $_.InterfaceGuid -in @($parameters.UpstreamId,$parameters.DownstreamId) } |
-        Format-Table @{Label='Index';Expression={$_.InterfaceIndex}},Name,LinkStatus,IPv4,ICSRole -AutoSize
+    $rows = @(Get-IcsAdapterStatus | Where-Object { $_.InterfaceGuid -in @($parameters.UpstreamId,$parameters.DownstreamId) })
+    Format-NetAdapterStatus -Rows $rows
 }
 
 # Dot sourcing loads functions without performing an action.
