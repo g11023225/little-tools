@@ -12,7 +12,7 @@
 简要用法
 在脚本所在目录打开管理员 Windows PowerShell：
 1. .\NetShare.cmd                         查看帮助。
-2. .\NetShare.cmd List                    查看网卡名称、索引和 GUID。
+2. .\NetShare.cmd List                    查看网卡名称、索引、设备型号、连接状态和完整 GUID。
 3. .\NetShare.cmd Enable -Up 26 -Down 19   启用共享；26、19 须替换为实际上下游接口。
 4. 下游设备设置为自动获取 IPv4 地址和 DNS。
 5. .\NetShare.cmd Detect                  自动找到共享下游，探测当前可响应的设备 IP。
@@ -42,7 +42,7 @@
 
 功能
 - Help：显示内置中文帮助，先介绍快速使用流程，再说明可选参数和运行要求。
-- List：直接列出网卡名称、索引、完整 GUID；无需管理员权限。
+- List：直接列出网卡名称、索引、驱动提供的设备说明/型号、连接状态和完整 GUID；无需管理员权限。
 - Enable：调用 Windows 内置 Internet 连接共享（ICS），由系统提供 NAT、DHCP、DNS。
 - Disable：直接关闭当前 ICS 共享，无需指定 Up/Down；已经关闭时重复执行也可。
 - Status：显示共享配置状态、当前上下游配对、SharedAccess 服务状态，以及网卡地址和角色。
@@ -63,7 +63,12 @@
 
    .\NetShare.cmd List
 
-   输出 Name（网卡名称）、Index（索引）、GUID（完整网卡 GUID），可直接复制标识给 -Up/-Down。
+   输出 Name（网卡名称）、Index（索引）、Description（设备说明/型号）、LinkStatus（连接状态）、GUID（完整网卡 GUID）。
+   Description 来自网卡驱动，可以辅助区分 USB 网卡和内置网卡。
+   LinkStatus 常见值：Up（已连接）、Disconnected（未连接）、Disabled（已禁用）；其他状态按系统原值显示。
+   Up 仅表示链路已连接，不保证已经获得 IP 地址或能够访问互联网。
+   例如多个“以太网”名称不好区分时，结合设备说明和连接状态辨认接口，再把实际 Index 或 GUID 填给 -Up/-Down。
+   列表保留当前可见的网卡，包括未连接、已禁用和虚拟网卡；上下游仍由用户手动指定。
    本命令无需额外参数、管道或管理员权限。查看共享状态可另行执行：
 
    .\NetShare.cmd Status
@@ -202,6 +207,7 @@ Detect 结果的含义
 测试模拟 ICS 和探测外部接口，不会启停真实网卡共享，也不会发送真实探测数据包；验证网段筛选、MAC 过滤、数值排序、
 幂等启用、共享冲突保护、失败恢复、恢复结果验证、状态读取失败保护、关闭验证和 WhatIf 行为，
 并验证索引/GUID/中文名称选择、重名保护以及新旧参数兼容。
+List 覆盖设备说明和连接状态的对象与表格输出、未连接/已禁用接口保留、索引排序及完整 GUID 显示。
 状态显示也覆盖完整配对、关闭、配置不完整、无法读取四种情况。
 Detect 覆盖真实子网范围、扫描上限、自身地址排除、ICMP 回复匹配、历史映射过滤、
 同 MAC 多 IP、未知 MAC、下游源地址选择、无效地址排除、弱主机发送保护、地址配置变化保护、

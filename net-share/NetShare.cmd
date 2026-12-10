@@ -568,7 +568,7 @@ NetShare - Windows 网络共享工具
   # 查看帮助（不带参数默认显示 Help，也可显式执行 Help）
   .\NetShare.cmd
 
-  # 查看网卡名称、索引和 GUID
+  # 查看网卡名称、索引、设备型号、连接状态和完整 GUID
   .\NetShare.cmd List
 
   # 启用共享：Up 是联网接口，Down 是连接设备的网口
@@ -584,6 +584,9 @@ NetShare - Windows 网络共享工具
   .\NetShare.cmd Disable
 
 26、19 只是示例，请按 List 的实际结果替换。
+List 的 Description 是驱动提供的设备说明/型号；LinkStatus 是连接状态。
+Up 表示已连接，Disconnected 表示未连接，Disabled 表示已禁用；已连接不代表能访问互联网。
+根据设备说明和连接状态辨认网口，再手动指定 -Up / -Down。
 下游设备应设置为自动获取 IPv4 地址和 DNS。
 
 其他参数与用法
@@ -632,12 +635,14 @@ NetShare - Windows 网络共享工具
             [pscustomobject]@{
                 Name = $_.Name
                 Index = $_.ifIndex
+                Description = [string]$_.InterfaceDescription
+                LinkStatus = [string]$_.Status
                 GUID = ([guid]$_.InterfaceGuid).ToString('D')
             }
         })
         if ($AsObject) { $rows } else {
             # Render independently of the host width so copyable GUIDs stay complete.
-            $rows | Format-Table Name,Index,GUID -AutoSize | Out-String -Width 4096
+            $rows | Format-Table Name,Index,Description,LinkStatus,GUID -AutoSize | Out-String -Width 4096
         }
         return
     }

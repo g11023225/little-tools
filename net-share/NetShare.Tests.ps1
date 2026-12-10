@@ -46,6 +46,43 @@ Describe 'Single-file command distribution' {
     }
 }
 
+Describe 'Manual adapter list details' {
+    BeforeEach {
+        Mock Test-IsAdministrator { throw 'List must remain available without administrator privileges.' }
+        Mock Get-NetAdapter {
+            @(
+                [pscustomobject]@{Name='Ethernet 3';ifIndex=30;InterfaceGuid='{33333333-3333-4333-8333-333333333333}';InterfaceDescription='ASIX AX88179 USB 3.0 to Gigabit Ethernet Adapter';Status='Disabled'},
+                [pscustomobject]@{Name='Ethernet';ifIndex=11;InterfaceGuid='{11111111-1111-4111-8111-111111111111}';InterfaceDescription='Intel(R) Ethernet Connection (17) I219-LM';Status='Disconnected'},
+                [pscustomobject]@{Name='Ethernet 2';ifIndex=22;InterfaceGuid='{22222222-2222-4222-8222-222222222222}';InterfaceDescription='Realtek USB GbE Family Controller';Status='Up'}
+            )
+        }
+    }
+
+    It 'returns device descriptions and link states while retaining every adapter and its selectors' {
+        $rows = @(Invoke-NetShare List -AsObject)
+        ($rows.Index -join ',') | Should Be '11,22,30'
+        $rows[0].Name | Should Be 'Ethernet'
+        $rows[0].Description | Should Be 'Intel(R) Ethernet Connection (17) I219-LM'
+        $rows[0].LinkStatus | Should Be 'Disconnected'
+        $rows[1].Description | Should Be 'Realtek USB GbE Family Controller'
+        $rows[1].LinkStatus | Should Be 'Up'
+        $rows[1].GUID | Should Be '22222222-2222-4222-8222-222222222222'
+        $rows[2].LinkStatus | Should Be 'Disabled'
+        $rows[2].GUID | Should Be '33333333-3333-4333-8333-333333333333'
+    }
+
+    It 'prints device descriptions and link states without truncating the full GUIDs' {
+        $display = Invoke-NetShare List | Out-String -Width 60
+        $display | Should Match 'Description'
+        $display | Should Match 'LinkStatus'
+        $display | Should Match 'Realtek USB GbE Family Controller'
+        $display | Should Match 'ASIX AX88179 USB 3.0 to Gigabit Ethernet Adapter'
+        $display | Should Match 'Disconnected'
+        $display | Should Match 'Disabled'
+        $display | Should Match '33333333-3333-4333-8333-333333333333'
+    }
+}
+
 Describe 'Adapter identifiers and short parameters' {
     BeforeEach {
         Mock Get-NetIPInterface { [pscustomobject]@{InterfaceIndex=19;WeakHostSend='Disabled'} }
