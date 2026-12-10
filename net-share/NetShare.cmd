@@ -709,7 +709,7 @@ Up 表示已连接，Disconnected 表示未连接，Disabled 表示已禁用；�
             if ($configuration -eq 'Enabled') {
                 Write-Host ("Share: [{0}] {1} -> [{2}] {3}" -f $upRows[0].InterfaceIndex,$upRows[0].Name,$downRows[0].InterfaceIndex,$downRows[0].Name)
             }
-            $rows | Format-Table InterfaceIndex,Name,LinkStatus,IPv4,ICSRole -AutoSize
+            $rows | Format-Table @{Label='Index';Expression={$_.InterfaceIndex}},Name,LinkStatus,IPv4,ICSRole -AutoSize
             Write-Host 'For adapter names, indices and full GUIDs: .\NetShare.cmd List'
         }
         return
@@ -761,7 +761,7 @@ Up 表示已连接，Disconnected 表示未连接，Disabled 表示已禁用；�
     Set-IcsPair @parameters
     Write-Host "$Action ICS configuration verified. Downstream devices should use automatic IP and DNS settings."
     Get-IcsAdapterStatus | Where-Object { $_.InterfaceGuid -in @($parameters.UpstreamId,$parameters.DownstreamId) } |
-        Format-Table InterfaceIndex,Name,LinkStatus,IPv4,ICSRole -AutoSize
+        Format-Table @{Label='Index';Expression={$_.InterfaceIndex}},Name,LinkStatus,IPv4,ICSRole -AutoSize
 }
 
 # Dot sourcing loads functions without performing an action.
