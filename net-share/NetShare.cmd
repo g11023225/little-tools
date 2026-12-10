@@ -10,15 +10,15 @@ exit /b %errorlevel%
 .SYNOPSIS
 Share Wi-Fi or Ethernet to a wired network using Windows ICS.
 .EXAMPLE
-.\NetShare.ps1 Help
+.\NetShare.cmd Help
 .EXAMPLE
-.\NetShare.ps1 List
+.\NetShare.cmd List
 .EXAMPLE
-.\NetShare.ps1 Enable -Up 26 -Down 19
+.\NetShare.cmd Enable -Up 26 -Down 19
 .EXAMPLE
-.\NetShare.ps1 Detect
+.\NetShare.cmd Detect
 .EXAMPLE
-.\NetShare.ps1 Disable
+.\NetShare.cmd Disable
 .PARAMETER Down
 Downstream interface selector. Detect automatically uses the current ICS private
 interface when this parameter is omitted; automatic selection requires elevation.
@@ -29,7 +29,7 @@ Detect reports IPv4 addresses that reply to ICMP during this scan. MACs come fro
 the neighbor cache. Devices that block ICMP can be missed.
 Enable/Disable, automatic Detect and full ICS status require an elevated Windows
 PowerShell session. Explicit Detect -Down remains available without elevation.
-Up/Down accept an interface index, interface GUID or exact adapter name.
+At the cmd entry point, Up/Down accept an interface index or interface GUID.
 Disable without Up/Down turns off the current ICS sharing flags.
 Use NetShare.cmd to run without manually setting the process execution policy.
 #>
@@ -593,13 +593,8 @@ Up 表示已连接，Disconnected 表示未连接，Disabled 表示已禁用；�
   -Up / -Down     NetShare.cmd 入口请使用接口索引或 GUID，不传网卡名称。
                  Enable 需要指定上下游；Disable 无需指定，Detect 可选 Down。
                  索引可能改变，长期使用建议保存 GUID。
-                 按名称选择请直接用 powershell.exe 调用 .ps1，示例见下方。
-                 .ps1 支持完整网卡名称；含空格的名称加引号。
-                 纯数字按索引匹配；name: 前缀可强制按名称匹配。
                  旧参数 -UpstreamAdapter / -DownstreamAdapter 仍可使用。
   -TimeoutMs     Detect 每个 IP 的等待时间，默认 800 毫秒，范围 100-5000。
-  -AsObject      通过 NetShare.ps1 调用时，List、Status、Detect 返回 PowerShell 对象。
-                 NetShare.cmd 使用独立进程，输出为文本；对象管道请使用 .ps1。
   -WhatIf        预览 Enable、Disable、Detect，不修改共享或发送探测。
 
   # 调整探测等待时间
@@ -608,25 +603,16 @@ Up 表示已连接，Disconnected 表示未连接，Disabled 表示已禁用；�
   # 手动指定探测网口（可选，通常无需管理员权限）
   .\NetShare.cmd Detect -Down 19
 
-  # 按网卡名称启用：直接调用 PowerShell，避免 cmd.exe 解析名称中的 & 等字符
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\NetShare.ps1 Enable -Up 'WLAN' -Down '以太网 2'
-
-  # 导出探测结果（在同一 PowerShell 子进程中处理对象）
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& '.\NetShare.ps1' Detect -AsObject | Export-Csv '.\detected.csv' -NoTypeInformation -Encoding UTF8"
-
 运行说明
   Help、List 无需管理员权限。
   Enable、Disable、自动识别下游的 Detect，以及完整 Status 需要管理员权限。
   使用 Windows PowerShell 5.1（powershell.exe），保留系统 ICS、NetAdapter、NetTCPIP。
   已实测 Windows 11；目标环境为 Windows 10 1607 及以上或 Windows 11。
   NetShare.cmd 仅为本次启动的 PowerShell 进程指定 ExecutionPolicy Bypass，不修改持久执行策略。
-  NetShare.ps1 是可选的 PowerShell 对象接口，需要与 NetShare.cmd 放在一起；日常使用无需携带。
-  使用可选 .ps1 接口时，仍需允许脚本执行，例如：
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\NetShare.ps1 Disable
   Detect 自动识别需要完整且唯一的 ICS 共享；未启用共享时，请先执行 Enable 或查看 Status。
   探测只显示本次回复 Ping 的 IPv4，禁止 Ping 的设备可能漏报；MAC 来自邻居缓存。
   每个网段限 /22 或更小范围，每次最多 1024 个目标地址；不创建 Wi-Fi 热点。
-  NetShare.cmd 使用 UTF-8 无 BOM 编码；可选 NetShare.ps1 接口使用 UTF-8 with BOM。
+  NetShare.cmd 使用 UTF-8 无 BOM 编码；编辑时保留 CRLF 换行。
 '@
         return
     }
