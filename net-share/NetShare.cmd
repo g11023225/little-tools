@@ -546,6 +546,62 @@ function Get-DetectedDevices {
     Select-DetectedDevices -Replies $replies.ToArray() -Neighbors $neighbors -Addresses $addresses
 }
 
+function Get-DisplayCellWidth {
+    param([AllowEmptyString()][string]$Text = '')
+    $width = 0
+    for ($offset = 0; $offset -lt $Text.Length; $offset++) {
+        $point = [char]::ConvertToUtf32($Text, $offset)
+        $category = [Globalization.CharUnicodeInfo]::GetUnicodeCategory($Text, $offset)
+        if ([char]::IsSurrogatePair($Text, $offset)) { $offset++ }
+        if ([string]$category -in @('NonSpacingMark','EnclosingMark','Format','Control')) { continue }
+        # CJK, Hangul and fullwidth forms occupy two cells in a monospace terminal.
+        $wide = ($point -ge 0x1100 -and $point -le 0x115F) -or
+            $point -in @(0x2329,0x232A) -or
+            ($point -ge 0x2E80 -and $point -le 0xA4CF -and $point -ne 0x303F) -or
+            ($point -ge 0xAC00 -and $point -le 0xD7A3) -or
+            ($point -ge 0xF900 -and $point -le 0xFAFF) -or
+            ($point -ge 0xFE10 -and $point -le 0xFE19) -or
+            ($point -ge 0xFE30 -and $point -le 0xFE6F) -or
+            ($point -ge 0xFF00 -and $point -le 0xFF60) -or
+            ($point -ge 0xFFE0 -and $point -le 0xFFE6) -or
+            ($point -ge 0x20000 -and $point -le 0x3FFFD)
+        if ($wide) { $width += 2 } else { $width++ }
+    }
+    return $width
+}
+
+function Format-NetAdapterList {
+    param([AllowEmptyCollection()][object[]]$Rows = @())
+    $columns = @('Index','Name','LinkStatus','Description')
+    $widths = @{}
+    $header = @{}
+    $rule = @{}
+    foreach ($column in $columns) {
+        $header[$column] = $column
+        $widths[$column] = Get-DisplayCellWidth $column
+        foreach ($row in $Rows) {
+            $value = [string]$row.$column -replace '[\r\n\t]', ' '
+            $widths[$column] = [Math]::Max($widths[$column], (Get-DisplayCellWidth $value))
+        }
+        $rule[$column] = '-' * $widths[$column]
+    }
+    $formatRow = {
+        param($Row)
+        $cells = @(foreach ($column in $columns) {
+            $value = [string]$Row.$column -replace '[\r\n\t]', ' '
+            $padding = ' ' * ($widths[$column] - (Get-DisplayCellWidth $value))
+            if ($column -eq 'Index') { $padding + $value } else { $value + $padding }
+        })
+        ($cells -join '  ').TrimEnd()
+    }
+    & $formatRow $header
+    & $formatRow $rule
+    foreach ($row in $Rows) {
+        & $formatRow $row
+        (' ' * ($widths['Index'] + $widths['Name'] + $widths['LinkStatus'] + 6)) + 'GUID: ' + $row.GUID
+    }
+}
+
 function Invoke-NetShare {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param(
@@ -585,6 +641,7 @@ NetShare - Windows 网络共享工具
 
 26、19 只是示例，请按 List 的实际结果替换。
 List 的 Description 是驱动提供的设备说明/型号；LinkStatus 是连接状态。
+表格依次显示 Index、Name、LinkStatus、Description；完整 GUID 位于对应网卡的下一行，与 Description 列对齐。
 Up 表示已连接，Disconnected 表示未连接，Disabled 表示已禁用；已连接不代表能访问互联网。
 根据设备说明和连接状态辨认网口，再手动指定 -Up / -Down。
 下游设备应设置为自动获取 IPv4 地址和 DNS。
@@ -627,8 +684,7 @@ Up 表示已连接，Disconnected 表示未连接，Disabled 表示已禁用；�
             }
         })
         if ($AsObject) { $rows } else {
-            # Render independently of the host width so copyable GUIDs stay complete.
-            $rows | Format-Table Name,Index,Description,LinkStatus,GUID -AutoSize | Out-String -Width 4096
+            Format-NetAdapterList -Rows $rows
         }
         return
     }

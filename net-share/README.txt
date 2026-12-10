@@ -1,4 +1,4 @@
-﻿NetShare 网络共享脚本（Windows 11 / Windows PowerShell 5.1）
+NetShare 网络共享脚本（Windows 11 / Windows PowerShell 5.1）
 
 启动方式
 - 日常运行和复制只需 NetShare.cmd 一个文件；其中已包含完整共享逻辑，无需先手动执行 Set-ExecutionPolicy。
@@ -62,7 +62,8 @@
 
    .\NetShare.cmd List
 
-   输出 Name（网卡名称）、Index（索引）、Description（设备说明/型号）、LinkStatus（连接状态）、GUID（完整网卡 GUID）。
+   表格依次显示 Index（索引）、Name（网卡名称）、LinkStatus（连接状态）、Description（设备说明/型号）。
+   中文和全角字符按终端显示宽度对齐；每块网卡的完整 GUID 单独显示在对应行下方，与 Description 列对齐，方便复制。
    Description 来自网卡驱动，可以辅助区分 USB 网卡和内置网卡。
    LinkStatus 常见值：Up（已连接）、Disconnected（未连接）、Disabled（已禁用）；其他状态按系统原值显示。
    Up 仅表示链路已连接，不保证已经获得 IP 地址或能够访问互联网。
