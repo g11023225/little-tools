@@ -8,7 +8,11 @@
 | WL-UG69DH2 | `17e9:6000` | `ty1100-displaylink` | 两路 USB 视频 |
 | WL-UG7702H | `090c:0770` | `ty1100-smi` | 三路 USB 视频，另一路 DP Alt 由 NX 原生驱动负责 |
 
-表中是之前手工调试过的硬件路径。新包的实测范围见文末。DP Alt 那一路要接支持视频输出的 Type-C 口，接 USB-A 只能走 USB 视频。这个包不改 UEFI、Mali、GNOME 或 MST 配置，不打包升级固件。
+表中是之前手工调试过的硬件路径。各版本实测范围见下文。DP Alt 那一路要接支持视频输出的 Type-C 口，接 USB-A 只能走 USB 视频。这个包不改 UEFI、Mali、GNOME 或 MST 配置。
+
+> **正式版 1.0.1 固件范围**　WL-UG7702H 保留 SMI 显示服务和用户库，沿用坞内现有固件。安装包不含 SMI 固件或引导程序，也不创建 `/opt/siliconmotion` 映射。
+>
+> DisplayLink 设备仍使用 4 个原厂 `.spkg`。安装时已有设备或之后插入设备时，DisplayLinkManager 可能自动更新坞的固件。请保持供电和连接，等设备和画面稳定后再插拔。卸载 deb 不保证能回退设备固件。
 
 ## 客户怎么安装
 
@@ -49,7 +53,7 @@ dpkg-checkbuilddeps            # 无输出表示构建依赖齐全
 
 | 输入 | 提取的文件 | 构建端编译 | NX 安装时编译 |
 | --- | --- | --- | --- |
-| DisplayLink 6.4.0-22 | ARM64 DisplayLinkManager | libevdi 1.15.1 | 共用的 evdi 1.15.1 |
+| DisplayLink 6.4.0-22 | ARM64 DisplayLinkManager、4 个原厂 `.spkg` 文件 | libevdi 1.15.1 | 共用的 evdi 1.15.1 |
 | Silicon Motion 4.7.1.0 | ARM64 SMIUSBDisplayManager、原厂 libusb | libevdi 1.14.16 | 复用同一份 evdi |
 
 两套用户库的文件名都叫 `libevdi.so.1`，因此各自放进独立目录。两个模块的注册名都叫 `evdi`，只交付一份模块源码。换 BSP 时可用该 BSP 的工具和配置生成模块，避免把某一台 NX 的预编译 ko 发给所有客户。
@@ -87,13 +91,13 @@ install -m 0644 "../ty1100-usb-display_${version}_arm64.deb" output/ty1100-usb-d
 ```bash
 deb=output/ty1100-usb-display.deb
 dpkg-deb -I "$deb"
-dpkg-deb -c "$deb" | grep -E 'Manager|libevdi|libusb|dkms.conf|service|rules|\.ko$'
+dpkg-deb -c "$deb" | grep -E 'Manager|\.(spkg|bin)$|libevdi|libusb|dkms.conf|service|rules|\.ko$'
 control_dir=$(mktemp -d)
 dpkg-deb -e "$deb" "$control_dir"
 cat "$control_dir/postinst" "$control_dir/prerm"
 ```
 
-检查两份 Manager 权限都是 `rwxr-xr-x`、只有一个 `dkms.conf`、没有预编译的 `.ko`。在成品 `postinst` 搜索 `common.postinst`，即可看到 Debian 何时开始编译模块。
+固件清单应只有 DisplayLink 目录下的 4 个 `.spkg`，没有 SMI 的 `.bin`。检查两份 Manager 权限都是 `rwxr-xr-x`、只有一个 `dkms.conf`、没有预编译的 `.ko`。在成品 `postinst` 搜索 `common.postinst`，即可看到 Debian 何时开始编译模块。
 
 ## 四、安装后是谁执行 modprobe
 
@@ -114,6 +118,89 @@ udev 根据 VID:PID 选择服务 ──► systemd 执行 modprobe evdi
 - `ExecStart` 直接启动原厂管理程序。每个服务用自己的 `LD_LIBRARY_PATH`，避免把两个同名库装进全局搜索路径。服务文件持久安装，`systemctl is-enabled` 输出 `static` 属于预期，无需手工 enable。最后一个匹配设备拔出后由 `StopWhenUnneeded=yes` 请求停止服务，不强制卸载正在使用的模块。
 - 若安装时已经插着设备，原来的设备可能早已处于 active。根据 [systemd.device](https://manpages.debian.org/bookworm/systemd/systemd.device.5.en.html)，此时新加的依赖可能不会触发启动。因此 `postinst` 在 DKMS 完成后重载规则，针对已插入的匹配设备补发一次 change，显式启动服务。Debian 12 的 `deb-systemd-invoke start` 跳过静态服务，这里使用 `systemctl start`。
 - 卸载时 [debian/prerm](debian/prerm) 先停两项服务，再由 dh-dkms 生成的代码注销本包的 EVDI。这样无需常驻监控脚本。
+
+### 1.0.1 热插拔修复
+
+以下记录中的测试包 1.0.1、1.0.2、1.0.3 是开发时的阶段版本。正式版 1.0.1 基于 1.0.0，包含热插拔修复和 DisplayLink 固件。早期同号测试包缺少 DisplayLink 固件，可通过下方文件清单区分。
+
+在 NX 的 Debian 12 上实测，SMI 设备插入时先产生 `add`，再产生 `bind`。1.0.0 仅处理 `add` 和 `change`，导致 `bind` 后设备失去当前的 systemd 标签和 `SYSTEMD_WANTS`，服务随即被停止。1.0.1 在 `bind` 时也设置这两项，保留拔出后的自动停服机制。
+
+验收时先运行 `udevadm monitor --udev --property --subsystem-match=usb` 再插拔。在 `DEVTYPE=usb_device` 的目标设备上核对 `add` 和 `bind` 两次输出，都应有 `CURRENT_TAGS=:systemd:` 和对应服务的 `SYSTEMD_WANTS`。仅补发 `change` 无法验证热插拔。
+
+2026-12-22 在 TY1100-NX、内核 `6.6.89-cix-build-generic`、SMI `090c:0770` 上复测。1.0.0 的 add（7859）有服务依赖，bind（7872）丢失。升级到测试包 1.0.1 后同口重新插入，add（8020）和 bind（8033）均保留依赖和当前标签，SMI 服务自动启动，两路 2560×1440@60 Hz 均出画。未覆盖 DisplayLink 和冷启动。
+
+另有独立现象：两个版本拔出时都曾记录 SMI 管理进程 `status=11/SEGV`。本次重插后能恢复，退出异常原因仍需厂商程序的崩溃栈确认。
+
+### DisplayLink 固件与 WL-UG69DH2 初始化
+
+原厂 6.4.0-22 的 `displaylink-installer.sh` 使用 `install -m 0644 ./*.spkg "$COREDIR"`。本包的 [debian/install](debian/install) 将这些文件放到 [DisplayLink 服务](systemd/ty1100-displaylink.service) 的工作目录，由原厂 Manager 选择使用。更换厂商包版本时，应重新核对文件清单和许可。
+
+2026-12-22 在 NX 上用 WL-UG69DH2（`17e9:6000`）对照。测试包 1.0.1 的 DisplayLink 服务持续运行，但两个 EVDI 输出均为 disconnected，EDID 为 0 字节。重启服务和单独换用原厂 libusb 均未恢复。恢复系统库、补入 4 个固件文件并重启服务后，观察到 Manager 读取文件，USB 重新枚举，两路 EDID 均变为 256 字节，实屏亮起。前后 `bcdDevice` 都是 `4314`，无法据此判断是否永久写入了新固件。
+
+升级后用以下命令区分包内文件和手工复制的残留。正式版 1.0.1 应列出 4 个文件，`dpkg -V` 正常时没有输出。再核对服务、屏幕连接状态和实际画面。
+
+```bash
+dpkg-query -W ty1100-usb-display
+dpkg-query -L ty1100-usb-display | grep '\.spkg$'
+sudo dpkg -V ty1100-usb-display
+grep -H . /sys/class/drm/card*-DVI-*/status
+wc -c /sys/class/drm/card*-DVI-*/edid
+```
+
+### WL-UG7702H 保留设备现有固件
+
+WL-UG7702H 在原有固件上已能显示。测试包 1.0.3 的固件升级测试出现反复断连，且设备固件版本未变，详见下方记录。因此正式版 1.0.1 只从 SMI 原包中交付管理程序、运行库和许可文件。构建机解包后仍可看到 `build/smi/*.bin`，以便核对原包。不要手动将这些文件复制到目标机。
+
+在新系统或由正式版 1.0.0 升级的系统上验收。下列第一条命令应只列出 4 个 DisplayLink 文件，第二条应无输出。若仍有残留，先用 `dpkg -S 文件路径` 核查归属。
+
+```bash
+dpkg-query -L ty1100-usb-display | grep -E '\.(spkg|bin)$'
+find /usr/lib/ty1100-usb-display/smi -name '*.bin'
+```
+
+### 测试包 1.0.3 历史验证记录
+
+2026-12-22 在 TY1100-NX（内核 `6.6.89-cix-build-generic`）上从测试包 1.0.2 升级到测试包 1.0.3，DKMS 安装成功，已连接的 UG69DH2 两个 EVDI 输出均为 connected、enabled。换接 UG7702H 后，GNOME 报告 DP-4 为 1920×1080@60 Hz、DVI-I-2 为 2560×1440@60 Hz，处于扩展模式。此接法只覆盖一路 EVDI。首次接入期间监控 SMI 工作目录未观察到读取 `.bin`，尚未验证固件更新或缺固件设备的恢复。
+
+同日保持 WL-UG7702H 连接重启 NX。重启前后现场均确认两屏亮起，窗口可跨屏拖动。系统于 15:39:07 启动，15:39:10 自动启动 `ty1100-smi.service`，检查时 `NRestarts=0`。GNOME 仍为扩展模式，DP-4 和 EVDI 的分辨率、刷新率不变。EVDI 接口名从 DVI-I-2 变为 DVI-I-1，逻辑左右顺序也发生了变化。验收时应核对实际屏幕位置，避免写死接口编号。这次验证覆盖带坞重启，未测试断电冷启动。
+
+#### WL-UG7702H 固件升级验证（2026-12-22，未通过）
+
+在上述 NX 上，测试包 1.0.3 安装的 6 个文件与原包校验值一致。执行以下只读查询，关注 `Device[0] FW`。本机管理程序自报的 `Host SMI Driver` 为 4.3.4.0，与原厂发行包版本 4.7.1.0、设备固件版本分别记录。
+
+```bash
+cd /usr/lib/ty1100-usb-display/smi
+LD_LIBRARY_PATH="$PWD" ./SMIUSBDisplayManager --version
+```
+
+默认布局下查询设备得到 4.3.3.0，查询主机固件提示找不到文件。仅在查询进程的独立挂载命名空间中将 SMI 目录映射到原厂路径 `/opt/siliconmotion`，读到 `HOST FW` 为 4.7.7.0。
+
+临时让运行中的服务使用原厂路径并重启服务后，监控看到 Manager 打开两个 Bootloader、`firmware0.bin` 和 `USBDisplay770.bin`。服务进程三次以状态 1 退出，USB 设备于 15:42:15、15:42:29、15:42:43 断开后重新枚举。移除临时映射后服务稳定，两路输出恢复启用，设备版本再次读为 4.3.3.0。未确认失败发生在哪个刷写步骤。不要把该映射作为安装步骤，需先由厂商确认此硬件批次支持的升级路径及失败日志。
+
+#### 为什么要区分 ARM64 与 x86-64 的升级路径
+
+2026-12-22 从 [Wavlink WL-UG7702H 下载页](https://www.wavlink.com/en_us/drivers/download/2bb0b37bc0d9.html) 获取的 Linux 压缩包内，SMI 4.7.1.0 ZIP 与本工程 `vendor/` 中的文件逐字节相同。[Silicon Motion 的 SM77x 发行说明](https://www.siliconmotion.com/downloads/Release%20Notes/SiliconMotion%20USB%20Graphics%20Software%20for%20Ubuntu%20release%20note%20for%20SM77x.txt) 将 4.7.1.0 驱动与 4.7.7.0 固件配套，列出的支持架构只有 x86-64。
+
+| 原厂包内的文件 | 核对结果 |
+| --- | --- |
+| `x64/SMIUSBDisplayManager` | 4.7.1.0。对照 `SMIDisplay770Class::checkAndUpdateFw`，设备版本低于中间版时先选中间版，达到中间版后才比较目标版 |
+| `aarch64/SMIUSBDisplayManager` | 4.3.4.0。板端程序与该文件的 SHA-256 一致。检查同名函数和文件名未发现上述中间版选择逻辑，现场也未观察到打开 `USBDisplay770_mid.bin` |
+| `USBDisplay770_mid.bin` 和 `USBDisplay770.bin` | 文件尾部版本字段分别是 4.6.7.0 和 4.7.7.0 |
+
+在开发机已解包的 `build/smi` 下可只读复查，无需接入设备。
+
+```bash
+for arch in aarch64 x64; do
+    echo "$arch"
+    strings "$arch/SMIUSBDisplayManager" | grep -E 'USBDisplay770(_mid)?\.bin|^4\.[0-9]+\.[0-9]+\.[0-9]+$'
+done
+for fw in USBDisplay770_mid.bin USBDisplay770.bin; do
+    echo "$fw"
+    tail -c 128 "$fw" | strings | grep -o 'Version:v [0-9.]*'
+done
+```
+
+**判断边界**　样机 4.3.3.0 低于中间版。ARM64 缺少对应分支是直接使用主固件后未升级的首要疑点。进程退出码 1 有多个来源，无法确认设备在哪一步拒绝或回退。需要厂商的升级状态日志或在受支持的 x86-64 环境中对照回读。不要改名替换固件、强制写入引导程序或在 NX 上自动重复尝试。
 
 ## 五、在 NX 上验收
 

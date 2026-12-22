@@ -1,5 +1,6 @@
 # 只匹配设备本身，避免音频、HID 等子接口重复触发。
-ACTION!="add|change", GOTO="ty1100_usb_display_end"
+# USB 设备 add 后还有 bind，必须再次设置 systemd 标签和服务依赖。
+ACTION!="add|bind|change", GOTO="ty1100_usb_display_end"
 SUBSYSTEM!="usb", GOTO="ty1100_usb_display_end"
 ENV{DEVTYPE}!="usb_device", GOTO="ty1100_usb_display_end"
 

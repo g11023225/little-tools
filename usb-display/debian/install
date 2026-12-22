@@ -9,8 +9,11 @@ build/displaylink/src/module/LICENSE   usr/src/evdi-1.15.1/
 
 # libevdi.so.1 是软链接，必须同时安装其指向的版本文件。
 build/displaylink/aarch64-linux-gnu/DisplayLinkManager usr/lib/ty1100-usb-display/displaylink/
+# 原厂安装器将固件放在 Manager 工作目录，WL-UG69DH2 初始化时会读取。
+build/displaylink/*.spkg                              usr/lib/ty1100-usb-display/displaylink/
 build/displaylink/src/library/libevdi.so.1*           usr/lib/ty1100-usb-display/displaylink/
 build/smi/aarch64/SMIUSBDisplayManager                usr/lib/ty1100-usb-display/smi/
+# ARM64 固件升级验证未通过，SMI 只交付管理程序和运行库。
 build/smi/src/library/libevdi.so.1*                   usr/lib/ty1100-usb-display/smi/
 build/smi/libusb-1.0.so.0                             usr/lib/ty1100-usb-display/smi/
 
