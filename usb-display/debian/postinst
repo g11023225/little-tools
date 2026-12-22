@@ -1,0 +1,23 @@
+#!/bin/sh
+set -e
+
+# 先让 debhelper 插入 DKMS 安装等标准步骤。
+#DEBHELPER#
+
+# 制作根文件系统时没有运行中的 systemd。首次开机由 udev 触发。
+[ "$1" = configure ] && [ -d /run/systemd/system ] || exit 0
+
+# 已插入的设备可能早已处于 active，补发 change 并显式请求启动。
+systemctl daemon-reload
+udevadm control --reload-rules
+for device in /sys/bus/usb/devices/*; do
+    [ -r "$device/idVendor" ] && [ -r "$device/idProduct" ] || continue
+    case "$(cat "$device/idVendor"):$(cat "$device/idProduct")" in
+        17e9:4307|17e9:6000) service=ty1100-displaylink.service ;;
+        090c:0770)           service=ty1100-smi.service ;;
+        *) continue ;;
+    esac
+    udevadm trigger --action=change --settle "$device" || continue
+    # 服务按设备启动，Debian 12 的 deb-systemd-invoke 会跳过 static 单元。
+    systemctl start "$service"
+done

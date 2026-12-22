@@ -1,0 +1,18 @@
+TY1100 USB display package
+
+DisplayLinkManager (Synaptics DisplayLink 6.4.0-22)
+Source: https://www.synaptics.com/products/displaylink-graphics/downloads/ubuntu
+See displaylink/LICENSE and displaylink/3rd_party_licences.txt in this
+documentation directory for the original terms and notices.
+
+SMIUSBDisplayManager and private libusb (Silicon Motion 4.7.1.0)
+Source: https://www.siliconmotion.com/downloads/SMI-USB-Display-for-Linux-v4.7.1.0.zip
+See smi/LICENSE for the original copyright, terms and disclaimer.
+The bundled libusb is covered by LGPL-2.1. See also the Debian license
+text at /usr/share/common-licenses/LGPL-2.1.
+
+EVDI and libevdi
+Copyright (c) DisplayLink (UK) Ltd. and contributors
+The GPL-2.0 kernel source and its license are in /usr/src/evdi-1.15.1/.
+The two private libevdi builds use the LGPL-2.1 sources from the above
+driver archives. See displaylink/library/LICENSE and smi/library/LICENSE.

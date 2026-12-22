@@ -1,0 +1,8 @@
+/build/
+/output/
+/debian/.debhelper/
+/debian/ty1100-usb-display/
+/debian/*.debhelper
+/debian/*.substvars
+/debian/files
+/debian/debhelper-build-stamp

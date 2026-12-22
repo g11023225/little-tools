@@ -1,0 +1,11 @@
+[Unit]
+Description=TY1100 DisplayLink USB display
+StopWhenUnneeded=yes
+
+[Service]
+WorkingDirectory=/usr/lib/ty1100-usb-display/displaylink
+Environment=LD_LIBRARY_PATH=/usr/lib/ty1100-usb-display/displaylink
+ExecStartPre=/sbin/modprobe evdi
+ExecStart=/usr/lib/ty1100-usb-display/displaylink/DisplayLinkManager
+Restart=on-failure
+RestartSec=5

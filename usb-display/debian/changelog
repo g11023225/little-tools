@@ -1,0 +1,5 @@
+ty1100-usb-display (1.0.0) bookworm; urgency=medium
+
+  * Package EVDI 1.15.1 and ARM64 userspace for UG3501H, UG69DH2 and UG7702H.
+
+ -- TY1100 BSP Team <ty1100@localhost>  Fri, 18 Dec 2026 12:00:00 +0800

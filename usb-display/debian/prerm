@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+# dh_installsystemd --no-start 不生成停止命令。先停止管理程序，再交给 DKMS。
+case "$1" in
+    remove|upgrade|deconfigure)
+        if [ -d /run/systemd/system ]; then
+            deb-systemd-invoke stop ty1100-displaylink.service ty1100-smi.service
+        fi
+        ;;
+esac
+
+#DEBHELPER#

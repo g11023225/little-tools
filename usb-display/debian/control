@@ -1,0 +1,16 @@
+Source: ty1100-usb-display
+Section: non-free/video
+Priority: optional
+Maintainer: TY1100 BSP Team <ty1100@localhost>
+Build-Depends: debhelper-compat (= 13), dh-dkms, libdrm-dev, pkg-config, unzip, libusb-1.0-0, libuuid1
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: ty1100-usb-display
+Architecture: arm64
+Depends: ${misc:Depends}, ${shlibs:Depends}, kmod, udev, systemd
+Conflicts: evdi-dkms, displaylink-driver, smiusbdisplay
+Description: USB display drivers for TY1100-NX
+ Builds EVDI for the target kernel using DKMS. Starts the appropriate
+ DisplayLink or Silicon Motion manager when a supported USB adapter is
+ present. Matching kernel headers are required on the target.

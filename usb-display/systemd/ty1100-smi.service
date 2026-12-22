@@ -1,0 +1,11 @@
+[Unit]
+Description=TY1100 Silicon Motion USB display
+StopWhenUnneeded=yes
+
+[Service]
+WorkingDirectory=/usr/lib/ty1100-usb-display/smi
+Environment=LD_LIBRARY_PATH=/usr/lib/ty1100-usb-display/smi
+ExecStartPre=/sbin/modprobe evdi
+ExecStart=/usr/lib/ty1100-usb-display/smi/SMIUSBDisplayManager
+Restart=on-failure
+RestartSec=5

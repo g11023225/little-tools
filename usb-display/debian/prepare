@@ -1,0 +1,16 @@
+#!/bin/sh
+# 在构建机解包。--noexec 只解出文件，不执行厂商安装脚本。
+set -eu
+(cd vendor && sha256sum -c SHA256SUMS)
+mkdir -p build
+bash vendor/displaylink-driver-6.4.0-22.run --noexec --target build/displaylink
+unzip -p vendor/SMI-USB-Display-for-Linux-v4.7.1.0.zip SMIUSBDisplay-driver.4.7.1.0.run > build/smi.run
+bash build/smi.run --noexec --target build/smi
+# SMI 原包将管理程序保存为 0664，直接复制会导致 systemd 启动失败。
+chmod 0755 build/smi/aarch64/SMIUSBDisplayManager
+
+# 两家都用 evdi.tar.gz，但用户库版本不同，必须分开编译。
+for driver in build/displaylink build/smi; do
+    mkdir -p "$driver/src"
+    tar -xzf "$driver/evdi.tar.gz" -C "$driver/src"
+done

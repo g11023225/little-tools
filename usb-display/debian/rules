@@ -1,0 +1,22 @@
+#!/usr/bin/make -f
+%:
+	dh $@ --with dkms
+
+override_dh_auto_build:
+	./debian/prepare
+	$(MAKE) -C build/displaylink/src/library
+	$(MAKE) -C build/smi/src/library
+	cp build/smi/aarch64/libusb-1.0.so.0.2.0 build/smi/libusb-1.0.so.0
+
+# 原厂程序和 libusb 需要保持原样。只有自己编译的库可以剥离调试信息。
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym -XDisplayLinkManager -XSMIUSBDisplayManager -Xlibusb
+
+override_dh_dwz:
+
+# 两套库均为各自服务私用，不注册为系统共享库。
+override_dh_makeshlibs:
+
+# 设备接入时由 udev 启动，安装时不无条件启动两个服务。
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start --no-stop-on-upgrade

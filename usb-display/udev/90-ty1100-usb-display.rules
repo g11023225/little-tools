@@ -1,0 +1,9 @@
+# 只匹配设备本身，避免音频、HID 等子接口重复触发。
+ACTION!="add|change", GOTO="ty1100_usb_display_end"
+SUBSYSTEM!="usb", GOTO="ty1100_usb_display_end"
+ENV{DEVTYPE}!="usb_device", GOTO="ty1100_usb_display_end"
+
+ATTR{idVendor}=="17e9", ATTR{idProduct}=="4307|6000", TAG+="systemd", ENV{SYSTEMD_WANTS}+="ty1100-displaylink.service"
+ATTR{idVendor}=="090c", ATTR{idProduct}=="0770", TAG+="systemd", ENV{SYSTEMD_WANTS}+="ty1100-smi.service"
+
+LABEL="ty1100_usb_display_end"
